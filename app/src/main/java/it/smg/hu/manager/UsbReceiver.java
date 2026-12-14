@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
+import android.os.Handler;
+import android.os.Looper;
 
 import it.smg.hu.ui.MainActivity;
 import it.smg.hu.ui.notification.NotificationFactory;
@@ -13,6 +15,11 @@ import it.smg.libs.common.Log;
 public class UsbReceiver extends BroadcastReceiver {
 
     private static final String TAG = "UsbReceiver";
+    private final Handler mainHandler_;
+
+    public UsbReceiver() {
+        mainHandler_ = new Handler(Looper.getMainLooper());
+    }
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -35,10 +42,12 @@ public class UsbReceiver extends BroadcastReceiver {
         } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) {
             manager.onUsbDetached(intent.getParcelableExtra(UsbManager.EXTRA_DEVICE));
         } else if (USBManager.ATTACH_AOAP_DEVICE.equals(action)) {
-            if (!MainActivity.isActive()){
-                if (Log.isDebug()) Log.d(TAG, "open popup activity");
-                NotificationFactory.instance().notifyStartRequest();
-            }
+            mainHandler_.postDelayed(() -> {
+                if (!MainActivity.isActive()){
+                    if (Log.isDebug()) Log.d(TAG, "open popup activity");
+                    NotificationFactory.instance().notifyStartRequest();
+                }
+            }, 100);
         }
     }
 }
