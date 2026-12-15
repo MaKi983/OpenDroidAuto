@@ -135,6 +135,12 @@
 	<string name="settings_subtitle">Configure while the vehicle is parked</string>
 	<string name="settings_invalid_number">Enter a valid whole number</string>
 	<string name="exit">Exit</string>
+	<string name="home_force_connect">Reconnect</string>
+	<string name="home_kill_switch">Kill Switch</string>
+	<string name="kill_switch_dialog_title">Force-kill OpenDroidAuto</string>
+	<string name="kill_switch_dialog_message">This immediately force-kills the OpenDroidAuto process and blocks new USB connections until you reopen the app manually. Use it instead of unplugging the USB cable or rebooting the head unit when the app is stuck.</string>
+	<string name="kill_switch_dialog_confirm">Kill process</string>
+	<string name="kill_switch_dialog_cancel">Cancel</string>
 	<string name="start">Start WiFi</string>
 	<string name="start_usb">Start</string>
 	<string name="usb_connection_icon">USB connection</string>

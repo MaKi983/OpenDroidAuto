@@ -105,6 +105,30 @@
             android:text="@string/exit"
             android:textColor="@color/home_light_text_primary"
             android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/forceConnectBtn"
+            style="@style/AutomotiveButton"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginLeft="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/button_secondary_light"
+            android:text="@string/home_force_connect"
+            android:textColor="@color/home_light_text_primary"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/killSwitchBtn"
+            style="@style/AutomotiveButton"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginLeft="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/button_secondary_light"
+            android:text="@string/home_kill_switch"
+            android:textColor="@color/oda_error"
+            android:textSize="15sp" />
     </LinearLayout>
 
     <FrameLayout

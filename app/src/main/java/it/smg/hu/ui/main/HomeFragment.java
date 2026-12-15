@@ -12,6 +12,7 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
@@ -21,12 +22,16 @@ import it.smg.hu.manager.ConnectionManager;
 import it.smg.hu.manager.ConnectionState;
 import it.smg.hu.manager.USBManager;
 import it.smg.hu.manager.WIFIManager;
+import it.smg.hu.service.KillSwitch;
 import it.smg.hu.service.ODAService;
 import it.smg.hu.ui.MainActivity;
 import it.smg.hu.ui.SettingsActivity;
+import it.smg.libs.common.Log;
 
 /** The stationary connection dashboard. Starting a session always remains a deliberate action. */
 public class HomeFragment extends Fragment {
+    private static final String TAG = "HomeFragment";
+
     private View root_;
     private View statusPanel_;
     private TextView homeTitle_;
@@ -41,6 +46,8 @@ public class HomeFragment extends Fragment {
     private Button settingsButton_;
     private Button themeButton_;
     private Button exitButton_;
+    private Button forceConnectButton_;
+    private Button killSwitchButton_;
     private USBManager usbManager_;
     private WIFIManager wifiManager_;
     private LocalBroadcastManager broadcasts_;
@@ -90,11 +97,19 @@ public class HomeFragment extends Fragment {
         settingsButton_ = view.findViewById(R.id.settingsBtn);
         themeButton_ = view.findViewById(R.id.themeBtn);
         exitButton_ = view.findViewById(R.id.exitBtn);
+        forceConnectButton_ = view.findViewById(R.id.forceConnectBtn);
+        killSwitchButton_ = view.findViewById(R.id.killSwitchBtn);
 
         settingsButton_.setOnClickListener(v ->
                 startActivityForResult(new Intent(getContext(), SettingsActivity.class), MainActivity.SETTINGS_ACTIVITY_REQUEST));
         themeButton_.setOnClickListener(v -> toggleTheme());
         exitButton_.setOnClickListener(v -> ((MainActivity) requireActivity()).exitApplication());
+        // Unlike retryBtn (which renderState() hides outside ERROR/IDLE-ready/loading),
+        // this one is always available -- a blunt, always-reachable escape hatch next to
+        // Kill Switch for exactly the cases where the dashboard's own state tracking is
+        // stuck or doesn't show a retry action when the user needs one.
+        forceConnectButton_.setOnClickListener(v -> retryConnection());
+        killSwitchButton_.setOnClickListener(v -> showKillSwitchDialog());
         retryButton_.setOnClickListener(v -> retryConnection());
 
         applyTheme();
@@ -197,8 +212,22 @@ public class HomeFragment extends Fragment {
         styleSecondaryButton(settingsButton_, secondaryButton, primaryColor);
         styleSecondaryButton(themeButton_, secondaryButton, primaryColor);
         styleSecondaryButton(exitButton_, secondaryButton, primaryColor);
+        styleSecondaryButton(forceConnectButton_, secondaryButton, primaryColor);
+        styleSecondaryButton(killSwitchButton_, secondaryButton, R.color.oda_error);
         themeButton_.setText(darkTheme_ ? R.string.theme_dark : R.string.theme_light);
         themeButton_.setSelected(darkTheme_);
+    }
+
+    private void showKillSwitchDialog() {
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.kill_switch_dialog_title)
+                .setMessage(R.string.kill_switch_dialog_message)
+                .setPositiveButton(R.string.kill_switch_dialog_confirm, (dialog, which) -> {
+                    if (Log.isInfo()) Log.i(TAG, "kill switch confirmed by user");
+                    KillSwitch.trigger(requireContext().getApplicationContext());
+                })
+                .setNegativeButton(R.string.kill_switch_dialog_cancel, null)
+                .show();
     }
 
     private void styleSecondaryButton(Button button, int background, int textColor) {
