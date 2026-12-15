@@ -8,7 +8,7 @@ import android.content.Intent;
 import android.widget.RemoteViews;
 
 import it.smg.hu.R;
-import it.smg.hu.service.ODAService;
+import it.smg.hu.service.KillSwitch;
 import it.smg.libs.common.Log;
 
 public class ExitWidget extends AppWidgetProvider {
@@ -41,11 +41,13 @@ public class ExitWidget extends AppWidgetProvider {
         super.onReceive(context, intent);
 
         if (ACTION_WIDGET_EXIT.equals(intent.getAction())) {
-            Intent stopService = new Intent(context, ODAService.class);
-            context.stopService(stopService);
-
-            android.os.Process.killProcess(android.os.Process.myPid());
-            System.exit(0);
+            // Delegates to KillSwitch instead of stopService()+killProcess() here:
+            // this onReceive() is dispatched on the main thread, so a direct
+            // killProcess() call would never run if the main thread were already
+            // stuck inside a blocking native USB/AOAP teardown call -- exactly the
+            // case this widget exists for. KillSwitch's receiver runs on its own
+            // HandlerThread, so it still fires in that scenario.
+            KillSwitch.trigger(context.getApplicationContext());
         }
     }
 }
