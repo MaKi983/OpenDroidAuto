@@ -73,6 +73,13 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
         }
 
         surfaceView_ = findViewById(R.id.surfaceView);
+
+        // Registered for the activity's full lifetime, not just while resumed:
+        // STOP_ACTION (service died/stopped) must never be missed just because it
+        // fired during a transient onPause, or this activity is left stuck showing
+        // a dead session with nothing to receive touch and no way back except the
+        // hardware back button.
+        initReceivers();
     }
 
     @Override
@@ -240,7 +247,13 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
 
         isServiceBound_ = true;
 
-        if (isRunning_){
+        // isRunning_ alone can go stale: if the STOP_ACTION broadcast telling us
+        // the prior session died was missed (e.g. fired while localReceiver_ was
+        // transiently unregistered during a pause/resume churn), it would still
+        // read true here with nothing left on the service side to gain focus on,
+        // leaving a dead, unresponsive screen up indefinitely. Trust the
+        // service's live entity state over this activity's own snapshot.
+        if (isRunning_ && odaService_.hasActiveEntity()){
             odaService_.gainFocus();
         } else {
             start();

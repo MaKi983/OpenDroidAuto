@@ -228,6 +228,18 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
     }
 
     /**
+     * Whether a session is actually alive right now. PlayerActivity's own
+     * isRunning_ flag survives save/restore across onPause/onResume and can go
+     * stale if the STOP_ACTION broadcast telling it to finish() is missed (e.g.
+     * fired while its LocalReceiver was transiently unregistered) -- this is the
+     * live source of truth to check before deciding whether gainFocus() has
+     * anything to actually gain focus on.
+     */
+    public boolean hasActiveEntity(){
+        return androidAutoEntity_ != null;
+    }
+
+    /**
      * Whether a new projection session may be started right now. A session that
      * is still running, or one whose native teardown has not finished yet, must
      * be left alone.
