@@ -8,7 +8,7 @@
     android:paddingLeft="8dp"
     android:paddingRight="8dp">
 
-    <TextView
+   <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
@@ -42,26 +42,6 @@
         android:layout_marginTop="6dp"
         android:text="@string/advanced_settings_enabledebug"
         android:textColor="@color/settings_text_primary" />
-
-<!--
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:gravity="left|center_vertical"
-        android:labelFor="@id/num_threads"
-        android:textColor="@color/settings_text_primary"
-        android:text="@string/advanced_settings_threads"/>
-
-    <EditText
-        android:id="@+id/num_threads"
-        android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:inputType="number"
-        android:gravity="left|center_vertical"
-        android:textColor="@color/settings_text_primary"
-        android:imeOptions="actionDone" />
--->
 
     <TextView
         android:layout_width="match_parent"
@@ -119,17 +99,54 @@
         android:text="@string/advanced_settings_enablehondamicvr"
         android:textColor="@color/settings_text_primary" />
 
+    <CheckBox
+        android:id="@+id/enable_usebtmicvr"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_gravity="left"
+        android:layout_marginTop="6dp"
+        android:text="@string/advanced_settings_usebtmicvr"
+        android:textColor="@color/settings_text_primary" />
+
+    <CheckBox
+        android:id="@+id/enable_hondaimid"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_gravity="left"
+        android:layout_marginTop="6dp"
+        android:text="@string/advanced_settings_enablehondaimid"
+        android:textColor="@color/settings_text_primary" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:gravity="left|center_vertical"
-        android:labelFor="@id/modemgraudio_idx"
+        android:labelFor="@id/modemgraudiovideo_idx"
         android:textColor="@color/settings_text_primary"
-        android:text="@string/advanced_settings_modeMgrAudioIdx"/>
+        android:text="@string/advanced_settings_modeMgrAudioVideoIdx"/>
 
     <EditText
-        android:id="@+id/modemgraudio_idx"
+        android:id="@+id/modemgraudiovideo_idx"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:inputType="number"
+        android:gravity="left|center_vertical"
+        android:textColor="@color/settings_text_primary"
+        android:imeOptions="actionDone"
+        android:text=""/>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center"
+        android:labelFor="@id/modemgrvideo_idx"
+        android:textColor="@color/settings_text_primary"
+        android:text="@string/advanced_settings_modeMgrVideoIdx"/>
+
+    <EditText
+        android:id="@+id/modemgrvideo_idx"
         android:layout_width="match_parent"
         android:layout_height="52dp"
         android:inputType="number"

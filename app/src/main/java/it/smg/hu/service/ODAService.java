@@ -96,7 +96,6 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
         if (Log.isInfo()) Log.i(TAG, "create");
         super.onCreate();
 
-        NotificationFactory.init(getApplicationContext());
         notificationFactory_ = NotificationFactory.instance();
 
         usbManager_ = USBManager.instance();
@@ -229,6 +228,18 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
     }
 
     /**
+     * Whether a session is actually alive right now. PlayerActivity's own
+     * isRunning_ flag survives save/restore across onPause/onResume and can go
+     * stale if the STOP_ACTION broadcast telling it to finish() is missed (e.g.
+     * fired while its LocalReceiver was transiently unregistered) -- this is the
+     * live source of truth to check before deciding whether gainFocus() has
+     * anything to actually gain focus on.
+     */
+    public boolean hasActiveEntity(){
+        return androidAutoEntity_ != null;
+    }
+
+    /**
      * Whether a new projection session may be started right now. A session that
      * is still running, or one whose native teardown has not finished yet, must
      * be left alone.
@@ -258,7 +269,9 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
             if (!isRunning_ && androidAutoEntity_ == null) {
                 if (Log.isInfo()) Log.i(TAG, "service not running, already stopped?");
                 localBroadcastManager_.sendBroadcast(new Intent(ODAService.STOP_ACTION));
-                stopService(new Intent(this, ODAService.class));
+//                stopService(new Intent(this, ODAService.class));
+                stopForeground(true);
+                stopSelf();
                 return;
             }
 
@@ -309,8 +322,10 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
             Intent stopIntent = new Intent(ODAService.STOP_ACTION);
             localBroadcastManager_.sendBroadcast(stopIntent);
 
-            Intent service = new Intent(this, ODAService.class);
-            stopService(service);
+//        		Intent service = new Intent(this, ODAService.class);
+//        		stopService(service);
+            stopForeground(true);
+            stopSelf();
         } finally {
             // Cleared unconditionally so a failed teardown cannot wedge the
             // service into a state where no further session can be started.
@@ -320,6 +335,7 @@ public class ODAService extends Service implements IAndroidAutoEntityEventHandle
             shutdownRequested_ = false;
             stopping_.set(false);
         }
+
     }
 
     @Override

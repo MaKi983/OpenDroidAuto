@@ -12,9 +12,11 @@ import it.smg.hu.manager.HondaPlatform;
 import it.smg.hu.manager.ConnectionManager;
 import it.smg.hu.manager.USBManager;
 import it.smg.hu.manager.WIFIManager;
+import it.smg.hu.service.KillSwitch;
 import it.smg.hu.service.ODAService;
 
 import it.smg.hu.ui.notification.AppBadge;
+import it.smg.hu.ui.notification.NotificationFactory;
 import it.smg.libs.aasdk.Runtime;
 import it.smg.libs.common.Log;
 
@@ -71,10 +73,13 @@ public class ODAApplication extends MultiDexApplication {
 
 //        if (Log.isDebug()) Log.d(TAG, "Initialized jni: " + Runtime.handle());
 
+        KillSwitch.install(getApplicationContext());
+
         HondaPlatform.init(getApplicationContext());
         ConnectionManager.init(getApplicationContext());
         USBManager.init(getApplicationContext());
         WIFIManager.init(getApplicationContext());
+        NotificationFactory.init(getApplicationContext());
         AppBadge.init(getApplicationContext());
         if (Settings.instance().advanced.hondaIntegrationEnabled()) {
             HondaConnectManager.init(getApplicationContext());

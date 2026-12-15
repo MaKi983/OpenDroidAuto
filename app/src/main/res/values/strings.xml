@@ -83,6 +83,7 @@
 	<string name="video_settings_dpi">DPI</string>
 	<string name="video_settings_margin">Margin</string>
 	<string name="video_settings_nightmode">Night Mode</string>
+	<string name="audio_settings_micsource">Mic Source</string>
 	<string name="video_show_media_notification">Show Media notification when app is in background</string>
 	<string name="video_show_navigation_notification">Show Navigation notification when app is in background</string>
 	<string name="video_show_app_badge">Show an application badge when app is in background</string>
@@ -119,11 +120,13 @@
 	<string name="advanced_settings_enablewifi">Enable Android Auto Wireless</string>
 	<string name="advanced_settings_enablewifi_hint">Legacy mode: this requires the phone to expose Android Auto on TCP port 5277. A hotspot and the Android Auto Wireless option alone do not enable it.</string>
 	<string name="advanced_settings_enablehondaintegration">Enable Honda Integration</string>
-	<string name="advanced_settings_enablehondamicvr">Enable Honda Mic VR Bridge</string>
+	<string name="advanced_settings_enablehondamicvr">Enable Honda Mic VR</string>
+	<string name="advanced_settings_usebtmicvr">Bluetooth Mic VR</string>
+	<string name="advanced_settings_enablehondaimid">Enable Honda iMid</string>
 	<string name="advanced_settings_logLevel">Log Level</string>
 	<string name="advanced_settings_logProtocol">Enable Log Protocol (logLevel must be verbose)</string>
-	<string name="advanced_settings_threads">Threads num</string>
-	<string name="advanced_settings_modeMgrAudioIdx">Mode mgr audio idx</string>
+	<string name="advanced_settings_modeMgrAudioVideoIdx">Mode mgr audio/video idx</string>
+	<string name="advanced_settings_modeMgrVideoIdx">Mode mgr video idx</string>
 	<string name="advanced_settings_steeringWheelIdx">SteeringWheel idx</string>
 	<string name="advanced_settings_swmode">SteeringWheel Key Mode</string>
 
@@ -132,6 +135,12 @@
 	<string name="settings_subtitle">Configure while the vehicle is parked</string>
 	<string name="settings_invalid_number">Enter a valid whole number</string>
 	<string name="exit">Exit</string>
+	<string name="home_force_connect">Reconnect</string>
+	<string name="home_kill_switch">Kill Switch</string>
+	<string name="kill_switch_dialog_title">Force-kill OpenDroidAuto</string>
+	<string name="kill_switch_dialog_message">This immediately force-kills the OpenDroidAuto process and blocks new USB connections until you reopen the app manually. Use it instead of unplugging the USB cable or rebooting the head unit when the app is stuck.</string>
+	<string name="kill_switch_dialog_confirm">Kill process</string>
+	<string name="kill_switch_dialog_cancel">Cancel</string>
 	<string name="start">Start WiFi</string>
 	<string name="start_usb">Start</string>
 	<string name="usb_connection_icon">USB connection</string>

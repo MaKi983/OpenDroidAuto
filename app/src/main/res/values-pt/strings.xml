@@ -135,10 +135,12 @@
     <string name="advanced_settings_enablewifi_hint">Modo legado: exige que o telefone exponha o Android Auto na porta TCP 5277. Apenas o hotspot e a opção Android Auto sem fio não habilitam essa porta.</string>
     <string name="advanced_settings_enablehondaintegration">Ativar integração Honda</string>
     <string name="advanced_settings_enablehondamicvr">Ativar microfone Honda para comando de voz</string>
+    <string name="advanced_settings_usebtmicvr">Bluetooth Mic VR</string>
+    <string name="advanced_settings_enablehondaimid">Enable Honda iMid</string>
     <string name="advanced_settings_logLevel">Nível de log</string>
     <string name="advanced_settings_logProtocol">Registrar protocolo (requer nível detalhado)</string>
-    <string name="advanced_settings_threads">Quantidade de threads</string>
-    <string name="advanced_settings_modeMgrAudioIdx">Índice de áudio do gerenciador de modo</string>
+    <string name="advanced_settings_modeMgrAudioVideoIdx">Índice de áudio do gerenciador de modo</string>
+    <string name="advanced_settings_modeMgrVideoIdx">Mode mgr video idx</string>
     <string name="advanced_settings_steeringWheelIdx">Índice dos comandos do volante</string>
     <string name="advanced_settings_swmode">Modo dos comandos do volante</string>
     <string name="usb_config_error">Erro de configuração USB. Código nativo: %1$d</string>
