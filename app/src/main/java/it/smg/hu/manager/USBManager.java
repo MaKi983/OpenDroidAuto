@@ -173,10 +173,23 @@ public class USBManager {
             }
         }
         if (device == null) {
+            if (Log.isInfo()) Log.i(TAG, "onUsbPermissionResult: device missing from broadcast extras, granted=" + granted);
             ConnectionManager.instance().failed(ctx_.getString(R.string.connection_usb_permission_device_error));
             return;
         }
         if (!granted) {
+            // Some OEM USB permission dialogs (see the UsbConfirmActivity/UsbPermissionActivity
+            // overlap noted on onUsbDeviceDetected) fire this broadcast without a correct
+            // EXTRA_PERMISSION_GRANTED extra even after the user actually allowed access.
+            // hasPermission() reflects the OS's live grant table, so it's the source of
+            // truth to fall back on before treating this as a real denial.
+            boolean actuallyHasPermission = usbManager_.hasPermission(device);
+            if (Log.isInfo()) Log.i(TAG, "onUsbPermissionResult: granted=false for device " + device.getDeviceId()
+                    + ", hasPermission()=" + actuallyHasPermission);
+            if (actuallyHasPermission) {
+                handleUsbAttached(device);
+                return;
+            }
             ConnectionManager.instance().failed(ctx_.getString(R.string.connection_usb_permission_denied));
             return;
         }
@@ -431,7 +444,12 @@ public class USBManager {
 
     /**
      * Discards a completed transport. Delayed scans create a fresh wrapper only
-     * after Android has processed a possible reset-driven re-enumeration.
+     * after Android has processed a possible reset-driven re-enumeration. A
+     * real on-car test showed the re-enumeration occasionally taking longer
+     * than two quick scans cover, so this retries over a longer window
+     * ({@link UsbRetryPolicy#FINISH_SESSION_RESCAN_DELAYS_MS}) instead of
+     * giving up after 1.5s -- each scan is a cheap no-op if the device is
+     * already back (or still gone).
      */
     public void finishSession(LibUsbDevice sessionDevice) {
         if (sessionDevice == null) {
@@ -444,8 +462,9 @@ public class USBManager {
                 pendingPermissionDeviceId_ = -1;
             }
         }
-        mainHandler_.postDelayed(this::rescanAttachedDevices, 750L);
-        mainHandler_.postDelayed(this::rescanAttachedDevices, 1500L);
+        for (long delayMs : UsbRetryPolicy.FINISH_SESSION_RESCAN_DELAYS_MS) {
+            mainHandler_.postDelayed(this::rescanAttachedDevices, delayMs);
+        }
     }
 
     public synchronized boolean recoverConnection() {
