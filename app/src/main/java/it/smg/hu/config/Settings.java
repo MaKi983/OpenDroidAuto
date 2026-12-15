@@ -504,6 +504,7 @@ public class Settings {
         public final static String ADVANCED_MODEMGRAUDIOVIDEO_IDX = "modemgraudiovideoidx";
         public final static String ADVANCED_MODEMGRVIDEO_IDX = "modemgrvideoidx";
         public final static String ADVANCED_SW_IDX = "steeringwheelidx";
+        public final static String ADVANCED_BLOCK_USB_CONNECTIONS = "blockUsbConnections";
 
         public final static boolean ADVANCED_ENABLED_DEBUG_DEFAULT_VALUE = false;
         public final static String ADVANCED_LOG_DIR_DEFAULT_VALUE = "/mnt/sdcard/usbdrive2/ODA/";
@@ -519,6 +520,7 @@ public class Settings {
         public final static int ADVANCED_MODEMGRAUDIOVIDEO_IDX_DEFAULT_VALUE = 197; // 223 appmode, 220 appmodepic, 213 3rd party, 214 3rd party pic, 197 bt, 92 cam, 98 cd, 196 dab, 216 hdmi, 201 ipod, 222 mirrolink, 221 mirrorlink pic, 255 off, 87 phone, 198 tel rcv, 199 usb audio, 133 voicetag, 136 siri, 96 radio
         public final static int ADVANCED_MODEMGRVIDEO_IDX_DEFAULT_VALUE = 133; // 223 appmode, 220 appmodepic, 213 3rd party, 214 3rd party pic, 197 bt, 92 cam, 98 cd, 196 dab, 216 hdmi, 201 ipod, 222 mirrolink, 221 mirrorlink pic, 255 off, 87 phone, 198 tel rcv, 199 usb audio, 133 voicetag, 136 siri, 96 radio
         public final static int ADVANCED_SW_IDX_DEFAULT_VALUE = 260; // 258 source, 263 source header, 259 disp, 260 menu, 265 launcher, 266 imid
+        public final static boolean ADVANCED_BLOCK_USB_CONNECTIONS_DEFAULT_VALUE = false;
 
         public void logDir(String logDir){
             SP.edit().putString(ADVANCED_LOG_DIR, logDir).apply();
@@ -633,6 +635,15 @@ public class Settings {
 
         public void steeringWheelIdx(int idx){
             SP.edit().putInt(ADVANCED_SW_IDX, idx).apply();
+        }
+
+        /** Latched by {@link it.smg.hu.service.KillSwitch#trigger}; cleared when the app is reopened manually. */
+        public boolean blockUsbConnections(){
+            return get(ADVANCED_BLOCK_USB_CONNECTIONS, ADVANCED_BLOCK_USB_CONNECTIONS_DEFAULT_VALUE);
+        }
+
+        public void blockUsbConnections(boolean value){
+            set(ADVANCED_BLOCK_USB_CONNECTIONS, value);
         }
     }
 

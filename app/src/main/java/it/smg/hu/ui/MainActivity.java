@@ -11,6 +11,7 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import it.smg.hu.R;
+import it.smg.hu.config.Settings;
 import it.smg.hu.manager.ConnectionManager;
 import it.smg.hu.manager.ConnectionState;
 import it.smg.hu.manager.USBManager;
@@ -61,6 +62,12 @@ public class MainActivity extends FragmentActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         if (Log.isDebug()) Log.d(TAG, "onCreate, intent action: " + getIntent().getAction());
+
+        // MainActivity is only ever reached via the launcher's ACTION_MAIN intent
+        // (USB attach goes through UsbActivity instead), so reaching onCreate() here
+        // means the user reopened the app manually -- re-arm USB auto-connect that
+        // the kill switch latched off.
+        Settings.instance().advanced.blockUsbConnections(false);
 
         usbManager_ = USBManager.instance();
         wifiManager_ = WIFIManager.instance();

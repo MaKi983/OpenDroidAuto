@@ -20,6 +20,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import it.smg.hu.R;
+import it.smg.hu.config.Settings;
 import it.smg.libs.common.Log;
 import it.smg.libs.aasdk.usb.LibUsb;
 import it.smg.libs.aasdk.usb.LibUsbDevice;
@@ -99,6 +100,10 @@ public class USBManager {
      */
     public void onUsbDeviceDetected(UsbDevice device) {
         if (device == null) {
+            return;
+        }
+        if (Settings.instance().advanced.blockUsbConnections()) {
+            if (Log.isInfo()) Log.i(TAG, "Ignoring USB attach: kill switch latched, waiting for manual reopen");
             return;
         }
         if (usbManager_.hasPermission(device)) {
