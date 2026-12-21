@@ -17,11 +17,17 @@ import java.util.Map;
 
 import it.smg.hu.config.Settings;
 import it.smg.hu.manager.HondaConnectManager;
+import it.smg.hu.manager.WheelKeys;
+import it.smg.hu.manager.ProjectionKeys;
 import it.smg.hu.ui.settings.KeymapFragment;
 import it.smg.libs.common.Log;
 
 public class InputDevice extends it.smg.libs.aasdk.projection.InputDevice implements View.OnTouchListener, View.OnKeyListener {
     private static final String TAG = "InputDevice";
+
+    private final WheelKeys wheelKeys_;
+    private final WheelKeys.Output wheelOutput_ = this::sendButtonEvent;
+    private boolean started_;
 
     private final Rect screenGeometry_;
     private final Rect touchScreenGeometry_;
@@ -38,6 +44,8 @@ public class InputDevice extends it.smg.libs.aasdk.projection.InputDevice implem
         context_ = ctx;
 
         Settings settings = Settings.instance();
+        HondaConnectManager honda = HondaConnectManager.instance();
+        wheelKeys_ = settings.advanced.hondaIntegrationEnabled() && honda != null ? honda.wheelKeys() : null;
         switch (settings.video.resolution()){
             case 2: // 720p
                 screenGeometry_ = new Rect(1280, 720);
@@ -85,15 +93,24 @@ public class InputDevice extends it.smg.libs.aasdk.projection.InputDevice implem
         if (Log.isDebug()) Log.d(TAG, "supported button codes: " + supportedButtonCodes_);
     }
 
+    @Override
+    public synchronized void delete() {
+        started_ = false;
+        if (wheelKeys_ != null) wheelKeys_.detach(wheelOutput_);
+        super.delete();
+    }
+
     @Keep
     @Override
-    public void start() {
+    public synchronized void start() {
+        started_ = true;
         gainFocus();
     }
 
     @Keep
     @Override
-    public void stop() {
+    public synchronized void stop() {
+        started_ = false;
         if (Log.isInfo()) Log.i(TAG, "stop");
         releaseFocus();
         surfaceView_ = null;
@@ -102,7 +119,8 @@ public class InputDevice extends it.smg.libs.aasdk.projection.InputDevice implem
 
     @Keep
     @Override
-    public void gainFocus() {
+    public synchronized void gainFocus() {
+        if (started_ && wheelKeys_ != null) wheelKeys_.attach(supportedButtonCodes_, wheelOutput_);
         Log.d(TAG, "gain focus");
         if (surfaceView_ != null) {
             if (Log.isDebug()) Log.d(TAG,"gainFocus -> add touchlistener to surfaceview");
@@ -115,7 +133,8 @@ public class InputDevice extends it.smg.libs.aasdk.projection.InputDevice implem
 
     @Keep
     @Override
-    public void releaseFocus() {
+    public synchronized void releaseFocus() {
+        if (wheelKeys_ != null) wheelKeys_.detach(wheelOutput_);
         if (surfaceView_ != null) {
             if (Log.isDebug()) Log.d(TAG,"releaseFocus -> remove touchlistener from surfaceview");
             surfaceView_.setOnTouchListener(null);
@@ -128,19 +147,11 @@ public class InputDevice extends it.smg.libs.aasdk.projection.InputDevice implem
     @Keep
     @Override
     public int[] getSupportedButtonCodes() {
-        int[] codes;
-        if (supportedButtonCodes_ != null && !supportedButtonCodes_.isEmpty()){
-            codes = new int[supportedButtonCodes_.size()];
-            int i = 0;
-            for (Integer c : supportedButtonCodes_.values() ) {
-                codes[i] = c;
-                i++;
-            }
-        } else {
-            codes = new int[0];
-        }
+        return ProjectionKeys.advertised(supportedButtonCodes_.values());
+    }
 
-        return codes;
+    public synchronized void projectionBack() {
+        if (started_ && keyHolder_ != null) ProjectionKeys.clickBack(wheelOutput_);
     }
 
     @Keep

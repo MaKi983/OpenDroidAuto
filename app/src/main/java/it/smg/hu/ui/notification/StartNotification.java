@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.view.Gravity;
 
 import it.smg.hu.R;
+import it.smg.hu.manager.ConnectionManager;
 import it.smg.hu.service.ODAService;
 import it.smg.hu.ui.PlayerActivity;
 
@@ -20,6 +21,16 @@ public class StartNotification extends Notification {
         }
 
         return instance_;
+    }
+
+    public static void dismissIfShown() {
+        if (instance_ != null) instance_.dismiss();
+    }
+
+    @Override
+    protected boolean canShow() {
+        ConnectionManager connection = ConnectionManager.instance();
+        return connection.canOfferStart(ODAService.MODE_USB, PlayerActivity.isActive());
     }
 
     private StartNotification(Context ctx){

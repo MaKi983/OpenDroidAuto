@@ -6,7 +6,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
-import android.media.AudioTrack;
+import android.media.AudioManager;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -94,8 +94,17 @@ public class HondaConnectManager {
     // SteeringWheel service
     private ISteeringMenuService steeringMenuServiceIface_;
     private final ServiceConnection steeringMenuServiceConnection_;
-    private ISteeringMenuServiceCallback steeringMenuServiceCallback_;
+    private volatile ISteeringMenuServiceCallback steeringMenuServiceCallback_;
     private boolean boundToSteeringMenuService_;
+    private final WheelKeys wheelKeys_ = new WheelKeys();
+    private volatile ProjectionKeys.Listener backListener_;
+
+    public void setBackListener(ProjectionKeys.Listener listener) {
+        backListener_ = listener;
+    }
+    public WheelKeys wheelKeys() { return wheelKeys_; }
+
+    private final SteeringSession steering_ = new SteeringSession();
 
     private IModeMgrServiceSWKeyEventCallBack modeMgrServiceSWKeyEventCallBack_;
     private IModeMgrServiceSWSmartPhoneCallBack modeMgrServiceSWSmartPhoneCallBack_;
@@ -177,20 +186,18 @@ public class HondaConnectManager {
             @Override
             public void onServiceConnected(ComponentName name, IBinder service) {
                 if (Log.isDebug()) Log.d(TAG, "Honda Wheel Service connected");
-                boundToSteeringMenuService_ = true;
+                if (!steering_.bindingRequested()) return;
+                steeringMenuServiceCallback_ = null;
                 steeringMenuServiceIface_ = ISteeringMenuService.Stub.asInterface(service);
-
-                registerSteeringMenuCallback();
-
-                if (!isPreinstall()){
-                    notifySteeringMenuDispMode(1);
-                }
-
+                boundToSteeringMenuService_ = steeringMenuServiceIface_ != null;
+                activateSteeringMenu();
             }
 
             @Override
             public void onServiceDisconnected(ComponentName name) {
                 if (Log.isDebug()) Log.d(TAG, "Honda Wheel Service disconnected");
+                // Android keeps the binding, but the new service has no callbacks.
+                steeringMenuServiceCallback_ = null;
                 boundToSteeringMenuService_ = false;
                 steeringMenuServiceIface_ = null;
             }
@@ -239,7 +246,7 @@ public class HondaConnectManager {
             }
         }
 
-        return AudioTrack.MODE_STREAM;
+        return AudioManager.STREAM_MUSIC;
     }
 
     public void adjustPermission(){
@@ -373,6 +380,8 @@ public class HondaConnectManager {
 
     // Used in onResume
     public void initAudioBinding(){
+        steering_.resume();
+        bindToWheelService();
         if (Log.isDebug()) Log.d(TAG, "initAudioBinding -> app with auth " + authType());
         // if app has THIRD_PARTY auth will have exclusive audio focus, only bind wheel service
         if (isPreinstall()){
@@ -394,13 +403,19 @@ public class HondaConnectManager {
         } else {
             // THIRD_PARTY
             if (Log.isDebug()) Log.d(TAG, "initAudioBinding -> using authType not PREINSTALL -> register SW callback and notify");
-            registerSteeringMenuCallback();
-            notifySteeringMenuDispMode(1);
+            activateSteeringMenu();
         }
+    }
+
+    private void activateSteeringMenu() {
+        if (!steering_.shouldRegister(boundToSteeringMenuService_, steeringMenuServiceCallback_ != null)) return;
+        registerSteeringMenuCallback();
+        if (steeringMenuServiceCallback_ != null) notifySteeringMenuDispMode(1);
     }
 
     // Used in onPause (app in background)
     public void sendToBackground(){
+        steering_.pause();
         if (Log.isDebug()) Log.d(TAG, "sendToBackground -> app with auth " + authType() + " unregister SW callback");
         unregisterSteeringMenuCallback();
         unregisterModeMgrSWCallbacks();
@@ -408,6 +423,7 @@ public class HondaConnectManager {
     }
 
     public void endAudioBinding(){
+        steering_.pause();
         if (Log.isDebug()) Log.d(TAG, "endAudioBinding -> app with auth " + authType());
 
         stopMicSession();
@@ -546,6 +562,9 @@ public class HondaConnectManager {
     }
 
     public void startMicSession() {
+        wheelKeys_.microphoneRequested();
+        // Honda microphone routing is needed even when voice was requested
+        // by the projected touchscreen instead of a wheel button.
         if (Log.isDebug()) Log.d(TAG, "starting MicSession -> hasAudioFocus= " + hasAudioFocus_);
         if (!settings_.advanced.hondaMicVrEnabled()){
             if (Log.isDebug()) Log.d(TAG, "mic disabled");
@@ -629,6 +648,7 @@ public class HondaConnectManager {
     }
 
     public void stopMicSession() {
+        if (!micVrStarted_ && !btVoiceControlRights_ && !hasAudioFocusForMic_) return;
         if (Log.isDebug()) Log.d(TAG, "stopping MicSession -> hasAudioFocus= " + hasAudioFocus_);
         if (!settings_.advanced.hondaMicVrEnabled()){
             if (Log.isDebug()) Log.d(TAG, "mic disabled");
@@ -693,15 +713,18 @@ public class HondaConnectManager {
     }
 
     private void bindToWheelService(){
-        if (!boundToSteeringMenuService_) {
+        if (!steering_.bindingRequested()) {
             if (Log.isDebug()) Log.d(TAG, "Request binding to service " + ISteeringMenuService.class.getName());
             Intent intent = new Intent(ISteeringMenuService.class.getName());
-            context_.bindService(intent, steeringMenuServiceConnection_, Context.BIND_AUTO_CREATE);
+            steering_.setBindingRequested(context_.bindService(intent, steeringMenuServiceConnection_, Context.BIND_AUTO_CREATE));
+            if (!steering_.bindingRequested()) Log.w(TAG, "Honda Wheel Service binding failed");
         }
     }
 
     private void unbindToWheelService(){
-        if (boundToSteeringMenuService_) {
+        if (steering_.bindingRequested()) {
+            steering_.setBindingRequested(false);
+            steeringMenuServiceCallback_ = null;
             if (Log.isDebug()) Log.d(TAG, "Request unbinding to service " + ISteeringMenuService.class.getName());
             context_.unbindService(steeringMenuServiceConnection_);
 
@@ -1040,10 +1063,10 @@ public class HondaConnectManager {
         private static final String TAG = "HondaConnectManager-SteeringMenuServiceCallback";
 
         public void onShowView() {
-            if (Log.isDebug()) Log.d(TAG, "onShowView isRunning_ " + isRunning_);
-            if (isRunning_) {
-                notifySteeringMenuDispMode(1);
-            }
+            if (Log.isDebug()) Log.d(TAG, "onShowView");
+            mainHandler_.post(() -> {
+                if (steering_.acceptsCallback(steeringMenuServiceCallback_, this)) notifySteeringMenuDispMode(1);
+            });
         }
 
         public boolean onFinishView(boolean flg, boolean anime) {
@@ -1052,12 +1075,23 @@ public class HondaConnectManager {
         }
 
         public boolean onSteeringSWDown(int keytype) {
+            if (!steering_.acceptsCallback(steeringMenuServiceCallback_, this)) return false;
             if (Log.isDebug()) Log.d(TAG, "onSteeringSWDown " + keytype);
-//            if (Log.isVerbose()){
-//                mainHandler_.post(() -> {
-//                    Toast.makeText(context_, "onSteeringSWDown keytype= " + keytype, Toast.LENGTH_SHORT).show();
-//                });
-//            }
+            ProjectionKeys.Listener listener = backListener_;
+            if (listener != null && ProjectionKeys.isBack(keytype)) {
+                mainHandler_.post(() -> {
+                    if (listener == backListener_ && steering_.acceptsCallback(steeringMenuServiceCallback_, this)) {
+                        listener.back(keytype == ProjectionKeys.HONDA_BACK_LONG);
+                    }
+                });
+                return true;
+            }
+            int source = settings_.keymap.key(Settings.Keymap.KEYMAP_BTN_SOURCE + "_code");
+            if (source == 0) source = it.smg.hu.ui.settings.KeymapFragment.KeyMap.SOURCE.defaultValue();
+            if (wheelKeys_.route(keytype, source, PlayerActivity.isActive())) {
+                if (Log.isDebug()) Log.d(TAG, "Handled wheel key " + keytype);
+                return true;
+            }
 
             Instrumentation instrumentation = new Instrumentation();
             instrumentation.sendKeyDownUpSync(keytype);

@@ -7,6 +7,19 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class ConnectionPolicyTest {
+    @Test public void staleUsbPromptsCannotCoverProjection() {
+        ConnectionPolicy policy = new ConnectionPolicy();
+        policy.transportAvailable("modeUSB");
+        assertTrue(policy.canOfferStart("modeUSB", false));
+        assertFalse(policy.canOfferStart("modeUSB", true));
+        policy.connecting("modeUSB");
+        assertFalse(policy.canOfferStart("modeUSB", false));
+        policy.active();
+        assertFalse(policy.canOfferStart("modeUSB", false));
+        policy.detached();
+        assertFalse(policy.canOfferStart("modeUSB", false));
+    }
+
     @Test
     public void errorsKeepTheConnectionModeForManualRetry() {
         ConnectionPolicy policy = new ConnectionPolicy();

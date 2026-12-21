@@ -13,4 +13,14 @@
         android:layout_height="match_parent"
         android:layout_gravity="center" />
 
+    <Button
+        android:id="@+id/projectionExit"
+        android:layout_width="104dp"
+        android:layout_height="52dp"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/button_secondary"
+        android:textColor="@color/oda_text_primary"
+        android:text="@string/exit"
+        android:visibility="gone" />
 </FrameLayout>

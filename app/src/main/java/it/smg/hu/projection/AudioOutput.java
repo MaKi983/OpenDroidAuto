@@ -1,6 +1,6 @@
 package it.smg.hu.projection;
 
-import android.media.AudioTrack;
+import android.media.AudioManager;
 
 import androidx.annotation.Keep;
 
@@ -25,14 +25,14 @@ public abstract class AudioOutput extends it.smg.libs.aasdk.projection.AudioOutp
             hondaConnectManager_ = HondaConnectManager.instance();
         }
 
-        audioCodecStreamType_ = AudioTrack.MODE_STREAM;
+        audioCodecStreamType_ = AudioManager.STREAM_MUSIC;
     }
 
     @Keep
     @Override
     public boolean open() {
         if (Log.isInfo()) Log.i(tag(), "Create Android Audio codec");
-        audioCodec_ = new AudioCodec(tag(), audioCodecStreamType_, getSampleRate(), getChannelCount(), getSampleSize());
+        audioCodec_ = new AudioCodec(tag(), audioCodecStreamType_, getSampleRate(), getChannelCount(), getSampleSize(), this instanceof MediaAudioOutput, this instanceof SpeechAudioOutput);
         return true;
     }
 

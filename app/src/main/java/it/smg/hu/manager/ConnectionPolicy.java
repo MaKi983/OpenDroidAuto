@@ -13,6 +13,10 @@ public final class ConnectionPolicy {
         return mode;
     }
 
+    public boolean canOfferStart(String transport, boolean playerVisible) {
+        return !playerVisible && transport != null && transport.equals(mode) && isManualStartAllowed();
+    }
+
     public boolean isManualStartAllowed() {
         // A start request during permission, AOAP negotiation or native
         // teardown creates an overlapping session.  Only a prepared transport

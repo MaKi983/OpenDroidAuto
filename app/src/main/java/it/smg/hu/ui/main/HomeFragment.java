@@ -84,6 +84,19 @@ public class HomeFragment extends Fragment {
         statusTitle_ = view.findViewById(R.id.statusTitle);
         statusDetail_ = view.findViewById(R.id.statusDetail);
         usbStatus_ = view.findViewById(R.id.usbStatus);
+        usbStatus_.setOnLongClickListener(v -> {
+            it.smg.hu.manager.HondaConnectManager honda = it.smg.hu.manager.HondaConnectManager.instance();
+            String wheel = honda == null ? "" : "\n" + honda.wheelKeys().report();
+            new android.app.AlertDialog.Builder(requireActivity())
+                    .setTitle("Áudio e volante")
+                    .setMessage(it.smg.hu.projection.AudioInput.micReport() + "\n"
+                            + it.smg.hu.projection.AudioCodec.speechReport() + "\n"
+                            + it.smg.hu.projection.AudioCodec.mediaReport() + wheel
+                            + "\nProjeção • " + ConnectionManager.instance().state())
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return true;
+        });
         wifiStatus_ = view.findViewById(R.id.wifiStatus);
         indicator_ = view.findViewById(R.id.connectionIndicator);
         retryButton_ = view.findViewById(R.id.retryBtn);

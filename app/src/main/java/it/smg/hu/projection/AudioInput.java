@@ -20,6 +20,13 @@ public class AudioInput extends it.smg.libs.aasdk.projection.AudioInput {
 
     private AudioRecord audioRecord_;
     private boolean isActive_;
+    private static volatile MicMeter lastMeter;
+    private MicMeter meter_;
+
+    public static String micReport() {
+        MicMeter meter = lastMeter;
+        return meter == null ? "Microfone • sem solicitação" : meter.report();
+    }
 
     public AudioInput(){
         settings_ = Settings.instance();
@@ -83,7 +90,12 @@ public class AudioInput extends it.smg.libs.aasdk.projection.AudioInput {
             return 0;
         }
 
-        return audioRecord_.read(buffer, bytesToRead);
+        int count = audioRecord_.read(buffer, bytesToRead);
+        if (count > 0 && SpeechEcho.supported(sampleRate_, channelConfig_, sampleSize_)) {
+            SpeechEcho.INSTANCE.filter(buffer, count, android.os.SystemClock.elapsedRealtime());
+        }
+        meter_.observe(buffer, count, sampleSize_);
+        return count;
     }
 
     @Keep
@@ -93,11 +105,13 @@ public class AudioInput extends it.smg.libs.aasdk.projection.AudioInput {
             stop();
         }
 
+        meter_ = new MicMeter();
+        lastMeter = meter_;
         isActive_ = true;
 
         audioRecord_ = new AudioRecord(sourceType_, sampleRate_, channels2num(channelConfig_), sampleSizeFromInt(sampleSize_), bufferSize_ * 4);
 
-        if (settings_.advanced.hondaIntegrationEnabled()) {
+        if (hondaConnectManager_ != null && settings_.advanced.hondaIntegrationEnabled()) {
             hondaConnectManager_.startMicSession();
         }
 
@@ -144,7 +158,7 @@ public class AudioInput extends it.smg.libs.aasdk.projection.AudioInput {
 
             isActive_ = false;
 
-            if (settings_.advanced.hondaIntegrationEnabled()) {
+            if (hondaConnectManager_ != null && settings_.advanced.hondaIntegrationEnabled()) {
                 hondaConnectManager_.stopMicSession();
             }
         }
