@@ -40,6 +40,10 @@ public final class ConnectionManager {
         return policy_.mode();
     }
 
+    public synchronized boolean canOfferStart(String transport, boolean playerVisible) {
+        return policy_.canOfferStart(transport, playerVisible);
+    }
+
     public synchronized boolean isManualStartAllowed() {
         return policy_.isManualStartAllowed();
     }

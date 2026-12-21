@@ -172,12 +172,22 @@ public class Settings {
 
         public final static int KEYMAP_BTN_LEFT_DEFAULT_VALUE = 88; // PREV
         public final static int KEYMAP_BTN_RIGHT_DEFAULT_VALUE = 87; // NEXT
-        public final static int KEYMAP_BTN_SOURCE_DEFAULT_VALUE = 127; // PAUSE
+        public final static int KEYMAP_BTN_SOURCE_DEFAULT_VALUE = 85; // TOGGLE_PLAY
         public final static int KEYMAP_BTN_PLUS_DEFAULT_VALUE = 19; // UP
         public final static int KEYMAP_BTN_MINUS_DEFAULT_VALUE = 20; // DOWN
         public final static int KEYMAP_BTN_TALK_DEFAULT_VALUE = 84; // MICROPHONE_1
 
-        private Keymap(){}
+        private Keymap(){
+            // Older versions persisted PAUSE on first use, even without user edits.
+            String migrated = "source_toggle_migrated_v1";
+            if (!SP.getBoolean(migrated, false)) {
+                SharedPreferences.Editor edit = SP.edit();
+                if (key(KEYMAP_BTN_SOURCE) == 127) {
+                    edit.putInt(KEYMAP_BTN_SOURCE, KEYMAP_BTN_SOURCE_DEFAULT_VALUE);
+                }
+                edit.putBoolean(migrated, true).apply();
+            }
+        }
 
 //        public void left(int code){
 //            set(KEYMAP_BTN_LEFT, code);

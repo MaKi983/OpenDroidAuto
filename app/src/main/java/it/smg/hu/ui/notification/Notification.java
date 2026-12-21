@@ -100,8 +100,11 @@ abstract class Notification implements INotification {
         show(null);
     }
 
+    protected boolean canShow() { return true; }
+
     public void show(INotificationEvent event) {
         handler_.post(() -> {
+            if (!canShow()) return;
 
             if (dialog_ == null) {
                 dialog_ = new Dialog(ctx_, R.style.notificationPopup);

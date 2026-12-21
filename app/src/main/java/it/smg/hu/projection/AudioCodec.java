@@ -1,18 +1,15 @@
 package it.smg.hu.projection;
 
 import android.media.AudioFormat;
-import android.media.AudioManager;
+import android.os.Process;
+import android.os.SystemClock;
 import android.media.AudioTrack;
 
 import java.nio.ByteBuffer;
-import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import it.smg.libs.common.Log;
 
-public class AudioCodec implements IAudioCodec, Runnable {
+public class AudioCodec implements IAudioCodec {
     private static final String TAG = "AudioCodec";
 
     private final String name_;
@@ -20,25 +17,34 @@ public class AudioCodec implements IAudioCodec, Runnable {
     private final int sampleRate_;
     private final int channelConfig_;
     private final int sampleSize_;
-    protected AtomicBoolean running_;
+    private final int frameBytes_, chunkBytes_;
+    private final boolean media_, speech_;
+    private static volatile PcmBuffer lastSpeech;
 
-    private final BlockingQueue<byte[]> queue_;
-    /**
-     * The thread that currently owns playback. Written by start()/stop() on the
-     * session threads and read by the playback loop to notice it has been
-     * superseded, so it is published explicitly.
-     */
-    private volatile Thread codecThread_;
+    public static String speechReport() {
+        PcmBuffer queue = lastSpeech;
+        return queue == null ? "Fala sem dados" : "Fala • " + queue.metrics()
+                + " • blocos com eco reduzido " + SpeechEcho.INSTANCE.matches();
+    }
+    private static volatile PcmBuffer lastMedia;
 
-    public AudioCodec(String name, int streamType, int sampleRate, int channelConfig, int sampleSize){
+    public static String mediaReport() {
+        PcmBuffer queue = lastMedia;
+        return queue == null ? "Nenhuma reprodução nesta execução." : queue.report();
+    }
+    private volatile PcmBuffer queue_;
+    private Thread worker_;
+
+    public AudioCodec(String name, int streamType, int sampleRate, int channelConfig, int sampleSize, boolean media, boolean speech){
         name_ = name;
         streamType_ = streamType;
         sampleRate_ = sampleRate;
         channelConfig_ = channelConfig;
         sampleSize_ = sampleSize;
-        running_ = new AtomicBoolean(false);
-
-        queue_ = new ArrayBlockingQueue<>(32);
+        frameBytes_ = channelConfig * (sampleSize / 8);
+        chunkBytes_ = Math.max(1, sampleRate / 100) * frameBytes_;
+        media_ = media;
+        speech_ = speech;
     }
 
     private static int channels2num(int channels){
@@ -71,121 +77,107 @@ public class AudioCodec implements IAudioCodec, Runnable {
 
     @Override
     public void write(ByteBuffer buffer, long timestamp) {
-        if (Log.isVerbose()) Log.v(TAG, "buffer size: " + buffer.limit());
-        ByteBuffer source = buffer.slice();
-        final int size = source.remaining();
-        if (size <= 0) {
-            return;
-        }
-        final byte[] data = new byte[size];
-        source.get(data);
-
-        if (!queue_.offer(data)) {
-            queue_.poll();
-            queue_.offer(data);
-        }
-    }
-
-    @Override
-    public void start() {
-        if (Log.isInfo()) Log.i(TAG, "Start");
-
-        if (running_.getAndSet(true)) {
-            return;
-        }
-        Thread codecThread = new Thread(this);
-        codecThread.setName(name_);
-        // Published before start() so the new thread's own identity check passes.
-        codecThread_ = codecThread;
-        codecThread.start();
-    }
-
-    @Override
-    public void stop() {
-        if (Log.isInfo()) Log.i(TAG, "Stop");
-        if (running_.get()) {
-            running_.set(false);
-
-            Thread codecThread = codecThread_;
-            // Cleared before joining, so a thread still blocked inside
-            // AudioTrack.write() sees it has been superseded and bails out on its
-            // own once the write returns, even if the join below times out.
-            codecThread_ = null;
-            if (codecThread != null){
-                try {
-                    codecThread.join(1000);
-                    if (Log.isDebug()) Log.d(TAG + "_" + name_, "thread joined");
-                } catch (InterruptedException ignored) {
-                    Thread.currentThread().interrupt();
-                }
-            }
-
-            queue_.clear();
-            if (Log.isDebug()) Log.d(TAG, "queue empty");
-        }
-    }
-
-    @Override
-    public void delete() {
-    }
-
-    @Override
-    public void run() {
-        // The AudioTrack is owned by this thread alone. It used to be a field, so
-        // a playback thread that outlived its stop() (the join below is bounded)
-        // could release the track a freshly started thread was already writing to.
-        final Thread self = Thread.currentThread();
-        AudioTrack audioTrack;
-        try {
-            int bufferSize = AudioTrack.getMinBufferSize(sampleRate_, channels2num(channelConfig_), sampleSizeFromInt(sampleSize_));
-            if (bufferSize <= 0) {
-                Log.e(TAG, "Invalid AudioTrack buffer size " + bufferSize);
-                running_.set(false);
-                return;
-            }
-            if (Log.isInfo()) Log.i(TAG, "Buffer size " + bufferSize + "*3");
-            audioTrack = new AudioTrack(streamType_, sampleRate_, channels2num(channelConfig_), sampleSizeFromInt(sampleSize_), bufferSize * 3, AudioTrack.MODE_STREAM);
-        } catch (Exception e) {
-            Log.e(TAG, "error in audiotrack creation", e);
-            running_.set(false);
-            return;
-        }
-
-        if (Log.isInfo()) Log.i(TAG, "initialized");
-
-        try {
-            if (Log.isInfo()) Log.i(TAG, "starting audiotrack");
-            audioTrack.play();
-
-            if (Log.isVerbose()) Log.v(TAG + "_" + name_, "running thread");
-            // codecThread_ != self means stop() (or a restart) has moved on
-            // without us: give up playback instead of fighting the new thread.
-            while (running_.get() && codecThread_ == self) {
-                byte[] data = null;
-                try {
-                    data = queue_.poll(50, TimeUnit.MILLISECONDS);
-                } catch (InterruptedException ignored) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-                if (data != null){
-                    audioTrack.write(data, 0, data.length);
-                }
-            }
-        } finally {
-            if (Log.isInfo()) Log.i(TAG, "stop audiotrack");
+        PcmBuffer queue = queue_;
+        if (queue != null) {
+            int position = buffer.position();
             try {
-                if (audioTrack.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
-                    audioTrack.flush();
-                    audioTrack.stop();
-                }
-            } catch (IllegalStateException e) {
-                Log.e(TAG, "error stopping audiotrack", e);
+                queue.put(buffer, SystemClock.elapsedRealtime());
+            } finally {
+                buffer.position(position);
             }
-            audioTrack.release();
-            if (Log.isInfo()) Log.i(TAG, "audiotrack released");
         }
+    }
 
-        if (Log.isVerbose()) Log.v(TAG + "_" + name_, "thread ended");
+    @Override
+    public synchronized void start() {
+        if (queue_ != null) return;
+        PcmBuffer queue = new PcmBuffer(chunkBytes_ * 24, frameBytes_);
+        queue_ = queue;
+        if (media_) lastMedia = queue;
+        if (speech_) lastSpeech = queue;
+        worker_ = new Thread(() -> play(queue), name_);
+        worker_.start();
+    }
+
+    @Override
+    public synchronized void stop() {
+        queue_ = null;
+        if (worker_ != null) worker_.interrupt();
+        worker_ = null;
+    }
+
+    @Override
+    public void delete() { stop(); }
+
+    private void play(PcmBuffer queue) {
+        AudioTrack track = null;
+        long longestWriteMs = 0;
+        long startMs = SystemClock.elapsedRealtime();
+        long cpuMs = SystemClock.currentThreadTimeMillis();
+        try {
+            try {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO);
+            } catch (SecurityException denied) {
+                Log.w(TAG, "Audio priority unavailable", denied);
+            }
+            int channels = channels2num(channelConfig_);
+            int format = sampleSizeFromInt(sampleSize_);
+            int min = AudioTrack.getMinBufferSize(sampleRate_, channels, format);
+            if (min <= 0) throw new IllegalStateException("Invalid audio format");
+            track = new AudioTrack(streamType_, sampleRate_, channels, format,
+                    min * 3, AudioTrack.MODE_STREAM);
+            if (track.getState() != AudioTrack.STATE_INITIALIZED)
+                throw new IllegalStateException("AudioTrack not initialized");
+            byte[] block = new byte[2 * chunkBytes_];
+            boolean playing = false;
+            boolean reference = speech_ && SpeechEcho.supported(sampleRate_, channelConfig_, sampleSize_);
+            while (queue_ == queue) {
+                // Smooth the first speech packets arriving in a short USB burst.
+                int count = queue.read(block, speech_ && !playing ? 3 * chunkBytes_ : frameBytes_, 40);
+                if (count == 0 || queue_ != queue) continue;
+                if (!playing) {
+                    track.play();
+                    playing = true;
+                }
+                for (int pos = 0; pos < count && queue_ == queue;) {
+                    long before = SystemClock.elapsedRealtime();
+                    int n = track.write(block, pos, count - pos);
+                    long writeMs = SystemClock.elapsedRealtime() - before;
+                    if (writeMs > longestWriteMs) {
+                        longestWriteMs = writeMs;
+                        queue.longestWriteMs = writeMs;
+                    }
+                    if (n <= 0) throw new IllegalStateException("AudioTrack.write returned " + n);
+                    if (reference) SpeechEcho.INSTANCE.speaker(block, pos, n, SystemClock.elapsedRealtime());
+                    pos += n;
+                }
+            }
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+        } catch (RuntimeException error) {
+            Log.e(TAG, name_ + " playback failed", error);
+        } finally {
+            if (track != null) {
+                try {
+                    if (track.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) {
+                        track.pause();
+                        track.flush();
+                    }
+                } catch (IllegalStateException error) {
+                    Log.w(TAG, "Could not flush audio", error);
+                } finally {
+                    track.release();
+                }
+            }
+            synchronized (this) {
+                if (queue_ == queue) {
+                    queue_ = null;
+                    worker_ = null;
+                }
+            }
+            if (Log.isInfo()) Log.i(TAG, name_ + " " + queue.metrics() + " maxWriteMs=" + longestWriteMs
+                    + " cpuMs=" + (SystemClock.currentThreadTimeMillis() - cpuMs)
+                    + " elapsedMs=" + (SystemClock.elapsedRealtime() - startMs));
+        }
     }
 }

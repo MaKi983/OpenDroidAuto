@@ -109,7 +109,10 @@ void AudioService::onAVChannelSetupRequest(const aasdk::proto::messages::AVChann
 
     aasdk::proto::messages::AVChannelSetupResponse response;
     response.set_media_status(status);
-    response.set_max_unacked(1);
+    // A delayed ACK from a wireless adapter should not stall spoken responses.
+    const auto id = channel_->getId();
+    response.set_max_unacked(id == aasdk::messenger::ChannelId::MEDIA_AUDIO ||
+                             id == aasdk::messenger::ChannelId::SPEECH_AUDIO ? 4 : 1);
     response.add_configs(0);
 
     auto promise = aasdk::channel::SendPromise::defer(strand_, "AudioService_avChannelSetup");

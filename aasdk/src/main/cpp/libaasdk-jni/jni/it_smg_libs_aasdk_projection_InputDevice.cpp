@@ -1,4 +1,5 @@
 #include <Log.h>
+#include <vector>
 #include <proto/InputEventIndicationMessage.pb.h>
 #include "it_smg_libs_aasdk_projection_InputDevice.h"
 #include "projection/IInputDeviceEventHandler.h"
@@ -8,7 +9,7 @@ using namespace projection;
 jfieldID JInputDevice::handleId = nullptr;
 
 JInputDevice::JInputDevice(JNIEnv *env, jobject jinputdevice) :
-        JNIBase(env, jinputdevice, "JInputDevice"){
+        JNIBase(env, jinputdevice, "JInputDevice"), eventHandler_(nullptr){
 
     initJavaMethods();
 }
@@ -32,8 +33,8 @@ void JInputDevice::initJavaMethods() {
 
 void JInputDevice::start(IInputDeviceEventHandler& eventHandler) {
     JNIEnv* env = getJniEnv();
-    env->CallVoidMethod(androidClass_, startMethodId_);
     eventHandler_ = &eventHandler;
+    env->CallVoidMethod(androidClass_, startMethodId_);
 }
 
 void JInputDevice::stop() {
@@ -49,7 +50,8 @@ projection::IInputDevice::ButtonCodes JInputDevice::getSupportedButtonCodes() {
     jintArray jarr = (jintArray) env->CallObjectMethod(androidClass_, getSupportedButtonCodesMethodId_);
     jint len = env->GetArrayLength(jarr);
     if (len > 0){
-        jint* jarrElems = env->GetIntArrayElements(jarr, JNI_FALSE);
+        std::vector<jint> jarrElems(len);
+        env->GetIntArrayRegion(jarr, 0, len, jarrElems.data());
         for (int i = 0; i < len; i++){
             aasdk::proto::enums::ButtonCode_Enum code = int2ButtonCode(jarrElems[i]);
             if (code != aasdk::proto::enums::ButtonCode::NONE){
@@ -58,6 +60,7 @@ projection::IInputDevice::ButtonCodes JInputDevice::getSupportedButtonCodes() {
         }
     }
 
+    env->DeleteLocalRef(jarr);
     return c;
 }
 

@@ -22,9 +22,11 @@ import it.smg.hu.R;
 import it.smg.hu.config.Settings;
 import it.smg.hu.manager.HondaConnectManager;
 import it.smg.hu.manager.ConnectionManager;
+import it.smg.hu.manager.ProjectionKeys;
 import it.smg.hu.projection.InputDevice;
 import it.smg.hu.service.ODAService;
 import it.smg.hu.ui.notification.AppBadge;
+import it.smg.hu.ui.notification.StartNotification;
 import it.smg.hu.ui.notification.NotificationFactory;
 import it.smg.libs.common.Log;
 
@@ -37,13 +39,16 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
     private BroadcastReceiver localReceiver_;
 
     private SurfaceView surfaceView_;
-    private View.OnKeyListener keyListener_;
+    private volatile View.OnKeyListener keyListener_;
+    private View exitButton_;
+    private final Runnable hideExit_ = () -> exitButton_.setVisibility(View.GONE);
+    private boolean leaving_;
 
     private String startMode_;
     private boolean isRunning_ = false;
     private boolean isServiceBound_ = false;
 
-    private static boolean isActive_;
+    private static volatile boolean isActive_;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -73,6 +78,8 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
         }
 
         surfaceView_ = findViewById(R.id.surfaceView);
+        exitButton_ = findViewById(R.id.projectionExit);
+        exitButton_.setOnClickListener(v -> exitSession());
     }
 
     @Override
@@ -93,24 +100,36 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
 
     @Override
     public void onBackPressed() {
-        if (Log.isDebug()) Log.d(TAG, "onBackPressed");
-        exitSession();
+        handleBack(false);
     }
 
-    @Override
-    public boolean onKeyLongPress(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (Log.isInfo()) Log.i(TAG, "Back button long pressed");
-
-            exitSession();
-            return true;
+    private void sendBack() {
+        View.OnKeyListener listener = keyListener_;
+        if (listener instanceof InputDevice) {
+            ((InputDevice)listener).projectionBack();
         }
-        return super.onKeyLongPress(keyCode, event);
+    }
+
+    private void handleBack(boolean longPress) {
+        if (leaving_ || isFinishing() || !isActive_) return;
+        hideExit();
+        ProjectionKeys.dispatch(longPress, this::sendBack, this::showExit);
+    }
+
+    private void showExit() {
+        exitButton_.setVisibility(View.VISIBLE);
+        exitButton_.postDelayed(hideExit_, 4000);
+    }
+
+    private void hideExit() {
+        exitButton_.removeCallbacks(hideExit_);
+        hideExit_.run();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        StartNotification.dismissIfShown();
         if (Log.isDebug()) Log.d(TAG, "onResume");
 
         Intent odaServiceIntent = new Intent(this, ODAService.class);
@@ -125,6 +144,7 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
 
         HondaConnectManager hondaManager = hondaManager();
         if (hondaManager != null){
+            hondaManager.setBackListener(this::handleBack);
             hondaManager.initAudioBinding();
         }
 
@@ -143,6 +163,7 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
     protected void onPause() {
         if (Log.isDebug()) Log.d(TAG, "onPause");
         super.onPause();
+        hideExit();
         if (odaService_ != null) {
             odaService_.releaseFocus();
         }
@@ -158,6 +179,7 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
 
         HondaConnectManager hondaManager = hondaManager();
         if (hondaManager != null){
+            hondaManager.setBackListener(null);
             hondaManager.sendToBackground();
         }
 
@@ -173,6 +195,26 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
             localReceiver_ = null;
         }
         isActive_ = false;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (ProjectionKeys.isBack(event.getKeyCode())) {
+            // Dispatch only on release. Repeats and cancelled presses do not navigate.
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+                handleBack(event.getKeyCode() == ProjectionKeys.HONDA_BACK_LONG ||
+                        event.getEventTime() - event.getDownTime() >= android.view.ViewConfiguration.getLongPressTimeout());
+            }
+            return true;
+        }
+        if (isActive_ && (event.getAction() == KeyEvent.ACTION_DOWN || event.getAction() == KeyEvent.ACTION_UP)) {
+            HondaConnectManager honda = hondaManager();
+            if (honda != null && honda.wheelKeys().voice(event.getKeyCode(),
+                    event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0)) {
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
@@ -321,6 +363,9 @@ public class PlayerActivity extends Activity implements ServiceConnection, Surfa
     }
 
     private void exitSession() {
+        if (leaving_) return;
+        leaving_ = true;
+        hideExit();
         if (AppBadge.instance() != null) {
             AppBadge.instance().dismiss();
         }
